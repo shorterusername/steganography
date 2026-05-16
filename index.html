@@ -7,13 +7,25 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>LSB Extractor</title>
         <link rel="stylesheet" href="lsb-shared.css">
+
+        <style>
+              .title {
+                    background: linear-gradient(135deg, #c084fc 0%, #00c8ff 100%);
+                }
+        </style>
     </head>
 
     <body>
-        <div style="display:flex; gap:1rem; flex-wrap:wrap; align-items:center;">
-            <a href="lsb_encoder.html" style="font-size:30px;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;">← Go To Encoder</a>
-            <a href="lsb_viewer.html" style="font-size:30px;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;">Go To Decoder →</a>
-        </div>
+        <header>
+            <div class="title">Steganography LSB Encoder & Extractor</div>
+            <div class="subtitle">Hiding image information in 2 least significant bits of visible image, and extracting it</div>
+            <!--<div class="badge">arr &amp; 0b00000011 → × 85</div>-->
+                <br><br>
+            <div style="display:flex; justify-content:center; gap:1rem; flex-wrap:wrap; align-items:center;">
+                <a href="lsb_encoder.html" style="font-size:30px;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;">← Go To Encoder</a>
+                <a href="lsb_viewer.html" style="font-size:30px;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;">Go To Decoder →</a>
+            </div>
+        </header>
     </body>
 
 </html>
