@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LSB Extractor</title>
+<link rel="stylesheet" href="lsb-shared.css">
+<style>
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, #00ffaa0d 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 80% 80%, #ff6b350a 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .title {
+    background: linear-gradient(135deg, var(--accent) 0%, #00c8ff 100%);
+  }
+
+  .badge {
+    background: #00ffaa15;
+    border: 1px solid #00ffaa30;
+    color: var(--accent);
+  }
+
+  .algo-note {
+    width: 100%;
+    max-width: 980px;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+    margin-top: 0.25rem;
+  }
+  .algo-note code {
+    color: var(--accent);
+    background: #00ffaa12;
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">LSB Extractor</div>
+  <div class="subtitle">Least Significant Bit Visualizer</div>
+  <div class="badge">arr &amp; 0b00000011 → × 85</div>
+  <br><br>
+  <a href="lsb_encoder.html" style="font-size:18px;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;">← Go To Encoder</a>
+</header>
+
+<div class="workspace">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot green"></div>
+      Input Image
+    </div>
+    <div class="panel-body">
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
+        <div class="drop-icon">⬆</div>
+        <div class="drop-label">Drop PNG here</div>
+        <div class="drop-sub">or click to browse</div>
+      </div>
+      <div class="img-wrap" id="originalWrap">
+        <img id="originalImg" src="" alt="original">
+        <div class="img-meta" id="originalMeta"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot orange"></div>
+      LSB Output
+    </div>
+    <div class="panel-body">
+      <div class="out-placeholder" id="outPlaceholder">
+        <div class="big">◌</div>
+        <div class="lbl">Awaiting extraction</div>
+      </div>
+      <div class="img-wrap" id="outputWrap">
+        <canvas id="outputCanvas"></canvas>
+        <div class="img-meta" id="outputMeta"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn-run" id="btnRun" disabled>▶ Run Extraction</button>
+  <button class="btn-reset" id="btnReset">Reset</button>
+  <button class="btn-save" id="btnSave">↓ Save Output</button>
+  <span class="status" id="status">No file loaded</span>
+</div>
+
+<div class="algo-note">
+  Algorithm: <code>hidden = arr &amp; 0b00000011</code> → <code>hidden * 85</code> — per RGB channel.
+</div>
+
+<script src="lsb-shared.js"></script>
+<script>
+const statusEl = document.getElementById('status');
+const btnRun   = document.getElementById('btnRun');
+const btnSave  = document.getElementById('btnSave');
+const outputCanvas = document.getElementById('outputCanvas');
+let loadedImg = null;
+
+setupDrop(
+  document.getElementById('dropzone'),
+  document.getElementById('fileInput'),
+  document.getElementById('originalImg'),
+  document.getElementById('originalWrap'),
+  document.getElementById('originalMeta'),
+  (img) => {
+    loadedImg = img;
+    btnRun.disabled = false;
+    setStatus(statusEl, 'File loaded — ready', '');
+  }
+);
+
+btnRun.addEventListener('click', () => {
+  if (!loadedImg) return;
+  setStatus(statusEl, 'Extracting LSBs...', 'running');
+  btnRun.disabled = true;
+
+  setTimeout(() => {
+    try {
+      const { data: srcData, w, h } = getPixels(loadedImg);
+      outputCanvas.width = w;
+      outputCanvas.height = h;
+      const outCtx  = outputCanvas.getContext('2d');
+      const outData = outCtx.createImageData(w, h);
+      const s = srcData.data, o = outData.data;
+
+      for (let i = 0; i < s.length; i += 4) {
+        o[i]   = (s[i]   & 0b00000011) * 85;
+        o[i+1] = (s[i+1] & 0b00000011) * 85;
+        o[i+2] = (s[i+2] & 0b00000011) * 85;
+        o[i+3] = 255;
+      }
+      outCtx.putImageData(outData, 0, 0);
+
+      document.getElementById('outPlaceholder').style.display = 'none';
+      document.getElementById('outputWrap').classList.add('visible');
+      document.getElementById('outputMeta').textContent = `${w}×${h}px — LSBs scaled ×85`;
+      btnSave.classList.add('visible');
+      setStatus(statusEl, 'Done ✓', 'done');
+    } catch (err) {
+      setStatus(statusEl, 'Error: ' + err.message, 'error');
+    }
+    btnRun.disabled = false;
+  }, 30);
+});
+
+btnSave.addEventListener('click', () => saveCanvas(outputCanvas, 'lsb_output.png'));
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  loadedImg = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('originalImg').src = '';
+  document.getElementById('originalWrap').classList.remove('visible');
+  document.getElementById('dropzone').style.display = '';
+  document.getElementById('outputWrap').classList.remove('visible');
+  document.getElementById('outPlaceholder').style.display = '';
+  btnRun.disabled = true;
+  btnSave.classList.remove('visible');
+  setStatus(statusEl, 'No file loaded', '');
+});
+</script>
+</body>
+</html>

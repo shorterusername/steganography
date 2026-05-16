@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LSB Encoder</title>
+<link rel="stylesheet" href="lsb-shared.css">
+<style>
+  :root {
+    --accent3: #c084fc;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 10% 10%, #00ffaa0c 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 90% 80%, #c084fc0a 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .title {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent3) 100%);
+  }
+
+  .badge {
+    background: #c084fc15;
+    border: 1px solid #c084fc30;
+    color: var(--accent3);
+  }
+
+  /* Encoder-only dot colours */
+  .dot.purple { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+
+  /* Section divider labels */
+  .section-label {
+    width: 100%;
+    max-width: 980px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Algorithm footnote */
+  .algo-note {
+    width: 100%;
+    max-width: 980px;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.07em;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+    margin-top: 0.25rem;
+  }
+  .algo-note code {
+    color: var(--accent3);
+    background: #c084fc12;
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title">LSB Encoder</div>
+  <div class="subtitle">Least Significant Bit Steganography</div>
+  <div class="badge">embed hidden image into visible carrier</div>
+  <br><br>
+  <a href="lsb_viewer.html" style="font-size:18px;color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;">→ Go To Decoder</a>
+</header>
+
+<!-- INPUTS -->
+<div class="section-label">Inputs</div>
+<div class="workspace">
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot green"></div>
+      hidden.png — image to hide
+    </div>
+    <div class="panel-body">
+      <div class="dropzone" id="dropHidden">
+        <input type="file" id="fileHidden" accept="image/png,image/jpeg,image/webp">
+        <div class="drop-icon">⬆</div>
+        <div class="drop-label">Drop hidden image</div>
+        <div class="drop-sub">or click to browse</div>
+      </div>
+      <div class="img-wrap" id="hiddenWrap">
+        <img id="hiddenImg" src="" alt="hidden">
+        <div class="img-meta" id="hiddenMeta"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot green"></div>
+      visible.png — carrier image
+    </div>
+    <div class="panel-body">
+      <div class="dropzone" id="dropVisible">
+        <input type="file" id="fileVisible" accept="image/png,image/jpeg,image/webp">
+        <div class="drop-icon">⬆</div>
+        <div class="drop-label">Drop carrier image</div>
+        <div class="drop-sub">or click to browse</div>
+      </div>
+      <div class="img-wrap" id="visibleWrap">
+        <img id="visibleImg" src="" alt="visible">
+        <div class="img-meta" id="visibleMeta"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <button class="btn-run" id="btnRun" disabled>▶ Encode</button>
+  <button class="btn-reset" id="btnReset">Reset</button>
+  <button class="btn-save" id="btnSaveHidden">↓ Save modified_hidden</button>
+  <button class="btn-save" id="btnSaveVisible">↓ Save modified_visible</button>
+  <span class="status" id="status">Load both images to begin</span>
+</div>
+
+<!-- OUTPUTS -->
+<div class="section-label" style="margin-top:0.5rem">Outputs</div>
+<div class="workspace">
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot purple"></div>
+      modified_hidden.png
+    </div>
+    <div class="panel-body">
+      <div class="out-placeholder" id="phHidden">
+        <div class="big">◌</div>
+        <div class="lbl">Awaiting encode</div>
+      </div>
+      <div class="img-wrap" id="outHiddenWrap">
+        <canvas id="canvasHidden"></canvas>
+        <div class="img-meta" id="outHiddenMeta"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="dot blue"></div>
+      modified_visible.png
+    </div>
+    <div class="panel-body">
+      <div class="out-placeholder" id="phVisible">
+        <div class="big">◌</div>
+        <div class="lbl">Awaiting encode</div>
+      </div>
+      <div class="img-wrap" id="outVisibleWrap">
+        <canvas id="canvasVisible"></canvas>
+        <div class="img-meta" id="outVisibleMeta"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="algo-note">
+  Step 1: <code>arr_hidden / 85 → round</code> (0–255 → 0–3) &nbsp;·&nbsp;
+  Step 2: <code>arr_visible &amp; 0b11111100</code> (clear 2 LSBs) &nbsp;·&nbsp;
+  Step 3: <code>arr_visible + arr_hidden_scaled</code> (embed)
+</div>
+
+<script src="lsb-shared.js"></script>
+<script>
+const statusEl = document.getElementById('status');
+let imgHidden = null, imgVisible = null;
+
+setupDrop(
+  document.getElementById('dropHidden'),
+  document.getElementById('fileHidden'),
+  document.getElementById('hiddenImg'),
+  document.getElementById('hiddenWrap'),
+  document.getElementById('hiddenMeta'),
+  img => { imgHidden = img; checkReady(); }
+);
+
+setupDrop(
+  document.getElementById('dropVisible'),
+  document.getElementById('fileVisible'),
+  document.getElementById('visibleImg'),
+  document.getElementById('visibleWrap'),
+  document.getElementById('visibleMeta'),
+  img => { imgVisible = img; checkReady(); }
+);
+
+function checkReady() {
+  if (!imgHidden || !imgVisible) return;
+  const sameSize = imgHidden.naturalWidth  === imgVisible.naturalWidth &&
+                   imgHidden.naturalHeight === imgVisible.naturalHeight;
+  document.getElementById('btnRun').disabled = !sameSize;
+  setStatus(statusEl, sameSize ? 'Ready — click Encode' : 'Images must be the same size', sameSize ? '' : 'error');
+}
+
+document.getElementById('btnRun').addEventListener('click', () => {
+  setStatus(statusEl, 'Encoding...', 'running');
+  document.getElementById('btnRun').disabled = true;
+
+  setTimeout(() => {
+    try {
+      const hidden  = getPixels(imgHidden);
+      const visible = getPixels(imgVisible);
+      const hs = hidden.data.data, vs = visible.data.data;
+      const hw = hidden.w, hh = hidden.h;
+      const vw = visible.w, vh = visible.h;
+
+      // Step 1: scale hidden channel → 0–3
+      const modHidden = new Uint8ClampedArray(hs.length);
+      for (let i = 0; i < hs.length; i += 4) {
+        modHidden[i]   = Math.round(hs[i]   / 85);
+        modHidden[i+1] = Math.round(hs[i+1] / 85);
+        modHidden[i+2] = Math.round(hs[i+2] / 85);
+        modHidden[i+3] = 255;
+      }
+
+      // Steps 2 & 3: clear visible LSBs, embed scaled hidden
+      const modVisible = new Uint8ClampedArray(vs.length);
+      for (let idx = 0; idx < vs.length; idx += 4) {
+        const px = (idx / 4) | 0;
+        const y = (px / vw) | 0, x = px % vw;
+        let r = vs[idx]   & 0b11111100;
+        let g = vs[idx+1] & 0b11111100;
+        let b = vs[idx+2] & 0b11111100;
+        if (y < hh && x < hw) {
+          const hi = (y * hw + x) * 4;
+          r += modHidden[hi]; g += modHidden[hi+1]; b += modHidden[hi+2];
+        }
+        modVisible[idx] = r; modVisible[idx+1] = g; modVisible[idx+2] = b; modVisible[idx+3] = 255;
+      }
+
+      // Draw modified_hidden
+      const ch = document.getElementById('canvasHidden');
+      ch.width = hw; ch.height = hh;
+      const chCtx = ch.getContext('2d');
+      const chImg = chCtx.createImageData(hw, hh);
+      chImg.data.set(modHidden);
+      chCtx.putImageData(chImg, 0, 0);
+
+      // Draw modified_visible
+      const cv = document.getElementById('canvasVisible');
+      cv.width = vw; cv.height = vh;
+      const cvCtx = cv.getContext('2d');
+      const cvImg = cvCtx.createImageData(vw, vh);
+      cvImg.data.set(modVisible);
+      cvCtx.putImageData(cvImg, 0, 0);
+
+      document.getElementById('phHidden').style.display = 'none';
+      document.getElementById('phVisible').style.display = 'none';
+      document.getElementById('outHiddenWrap').classList.add('visible');
+      document.getElementById('outVisibleWrap').classList.add('visible');
+      document.getElementById('outHiddenMeta').textContent = `${hw}×${hh}px — scaled ÷85`;
+      document.getElementById('outVisibleMeta').textContent = `${vw}×${vh}px — LSBs cleared + hidden embedded`;
+      document.getElementById('btnSaveHidden').classList.add('visible');
+      document.getElementById('btnSaveVisible').classList.add('visible');
+      setStatus(statusEl, 'Done ✓', 'done');
+    } catch (err) {
+      setStatus(statusEl, 'Error: ' + err.message, 'error');
+    }
+    document.getElementById('btnRun').disabled = false;
+  }, 30);
+});
+
+document.getElementById('btnSaveHidden').addEventListener('click',
+  () => saveCanvas(document.getElementById('canvasHidden'),  'modified_hidden.png'));
+document.getElementById('btnSaveVisible').addEventListener('click',
+  () => saveCanvas(document.getElementById('canvasVisible'), 'modified_visible.png'));
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  imgHidden = null; imgVisible = null;
+  ['fileHidden','fileVisible'].forEach(id => document.getElementById(id).value = '');
+  ['hiddenImg','visibleImg'].forEach(id   => document.getElementById(id).src = '');
+  ['hiddenWrap','visibleWrap'].forEach(id => document.getElementById(id).classList.remove('visible'));
+  ['dropHidden','dropVisible'].forEach(id => document.getElementById(id).style.display = '');
+  ['outHiddenWrap','outVisibleWrap'].forEach(id => document.getElementById(id).classList.remove('visible'));
+  ['phHidden','phVisible'].forEach(id        => document.getElementById(id).style.display = '');
+  ['btnSaveHidden','btnSaveVisible'].forEach(id => document.getElementById(id).classList.remove('visible'));
+  document.getElementById('btnRun').disabled = true;
+  setStatus(statusEl, 'Load both images to begin', '');
+});
+</script>
+</body>
+</html>
